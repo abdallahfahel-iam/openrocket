@@ -63,6 +63,7 @@ import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.FlightConfigurationId;
 import info.openrocket.core.rocketcomponent.InnerTube;
+import info.openrocket.core.rocketcomponent.MassComponent;
 import info.openrocket.core.rocketcomponent.MotorMount;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -78,6 +79,7 @@ import info.openrocket.core.util.TestRockets;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
@@ -251,6 +253,30 @@ public class OpenRocketSaverTest {
 																			// marked inactive
 		config = rocketDocLoaded.getRocket().getSelectedConfiguration();
 		assertTrue(config.isStageActive(0), " empty rocket, selected config, stage 0 should have been enabled after saving");
+	}
+
+	@Test
+	public void testMassComponentOverrideRoundTrip(@TempDir File tempDir) throws Exception {
+		OpenRocketDocument document = OpenRocketDocumentFactory.createNewRocket();
+		BodyTube tube = new BodyTube(0.3, 0.025, 0.002);
+		document.getRocket().getStage(0).addChild(tube);
+		MassComponent component = new MassComponent();
+		tube.addChild(component);
+		component.setComponentMass(0.05);
+		component.setMassOverridden(true);
+		component.setOverrideMass(0.2);
+
+		File file = new File(tempDir, "mass-override.ork");
+		new GeneralRocketSaver().save(file, document, new StorageOptions());
+		OpenRocketDocument loaded = loadRocket(file.getPath());
+		MassComponent loadedComponent = (MassComponent) loaded.getRocket().getStage(0).getChild(0).getChild(0);
+
+		assertTrue(loadedComponent.isMassOverridden());
+		assertEquals(0.2, loadedComponent.getOverrideMass(), 1e-9);
+		assertEquals(0.2, loadedComponent.getMass(), 1e-9);
+		assertEquals(0.05, loadedComponent.getComponentMass(), 1e-9);
+		loadedComponent.setMassOverridden(false);
+		assertEquals(0.05, loadedComponent.getMass(), 1e-9);
 	}
 
 	@Test
